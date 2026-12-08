@@ -3,7 +3,10 @@ import { getCompiledTransactionMessageDecoder } from '@solana/kit';
 
 const VERSIONED_TRANSACTION_BIT = 0x80;
 
-const OFFCHAIN_MESSAGE_SIGNING_DOMAIN = new Uint8Array([0xff, ...new TextEncoder().encode('solana offchain')]);
+// '\xffsolana offchain'
+const OFFCHAIN_MESSAGE_SIGNING_DOMAIN = new Uint8Array([
+  0xff, 0x73, 0x6f, 0x6c, 0x61, 0x6e, 0x61, 0x20, 0x6f, 0x66, 0x66, 0x63, 0x68, 0x61, 0x69, 0x6e,
+]);
 
 const isOffchainMessage = (bytes: Uint8Array): boolean =>
   bytes.length >= OFFCHAIN_MESSAGE_SIGNING_DOMAIN.length &&
