@@ -1,5 +1,12 @@
 # @avalabs/svm-module
 
+## 5.1.1
+
+### Patch Changes
+
+- 454d6bc: fix: `solana_signMessage` rejects every versioned transaction prefix (first byte with the top bit set), including v1 and unknown future versions, instead of treating a decoder failure as proof that the bytes are not a transaction. Solana off-chain messages (`\xffsolana offchain` prefix) are still allowed.
+  - @avalabs/vm-module-types@5.1.1
+
 ## 5.1.0
 
 ### Minor Changes
