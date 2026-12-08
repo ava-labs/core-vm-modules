@@ -1,5 +1,11 @@
 # @avalabs/evm-module
 
+## 5.1.1
+
+### Patch Changes
+
+- @avalabs/vm-module-types@5.1.1
+
 ## 5.1.0
 
 ### Minor Changes
