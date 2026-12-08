@@ -34,4 +34,17 @@ describe('src/handlers/sign-message/schema', () => {
       expect.objectContaining({ message: 'Cannot use signMessage() calls for signing transactions' }),
     );
   });
+
+  it('forbids passing v1 transaction bytes', () => {
+    // v1 (0x81) SOL transfer, which @solana/kit 2.1.0 cannot decode
+    const encodedV1TxBytes =
+      'gQEAAR8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAED6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iz9FyQ4WqDHW2T7eM1gL6HZkf3r92sTxY7XAurINen2GAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAiBMAAAAAAAAgTgAAAAABAAAAAQACAgwAAAECAAAAgJaYAAAAAAA=';
+    const transactionBytesParams = [{ account: 'testAccount', serializedMessage: encodedV1TxBytes }];
+
+    const result = parseRequestParams(transactionBytesParams);
+    expect(result.success).toBe(false);
+    expect(result.error?.issues[0]).toEqual(
+      expect.objectContaining({ message: 'Cannot use signMessage() calls for signing transactions' }),
+    );
+  });
 });
