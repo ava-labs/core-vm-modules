@@ -12,9 +12,10 @@ import { getAlertForError, transactionAlerts } from '../transaction-alerts';
 
 import type { ExplainTxParams } from './types';
 import { parseTransaction } from './parse-transaction';
+import { calculateTransactionFee } from './calculate-transaction-fee';
 import { processBalanceChange } from './blockaid/process-balance-change';
 import { scanSolanaTransaction } from './blockaid/scan-solana-transaction';
-import { addressItem, dataItem } from '@internal/utils';
+import { addressItem, currencyItem, dataItem } from '@internal/utils';
 import { addressListItem } from '@internal/utils/src/utils/detail-item';
 
 export const explainTransaction = async ({
@@ -38,7 +39,18 @@ export const explainTransaction = async ({
     title: 'Transaction Details',
     items: [dataItem('Raw Data', simulationParams.params.transactionBase64)],
   };
-  const details: DetailSection[] = [genericDetails];
+  const networkFee: DetailSection = {
+    items: [
+      currencyItem(
+        'Network Fee',
+        calculateTransactionFee(params.transactionBase64),
+        network.networkToken.decimals,
+        network.networkToken.symbol,
+        true,
+      ),
+    ],
+  };
+  const details: DetailSection[] = [genericDetails, networkFee];
 
   let isSimulationSuccessful = false;
   let balanceChange: BalanceChange | undefined;
