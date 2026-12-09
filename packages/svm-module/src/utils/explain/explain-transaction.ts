@@ -12,9 +12,10 @@ import { getAlertForError, transactionAlerts } from '../transaction-alerts';
 
 import type { ExplainTxParams } from './types';
 import { parseTransaction } from './parse-transaction';
+import { getTransactionFee } from './get-transaction-fee';
 import { processBalanceChange } from './blockaid/process-balance-change';
 import { scanSolanaTransaction } from './blockaid/scan-solana-transaction';
-import { addressItem, dataItem } from '@internal/utils';
+import { addressItem, currencyItem, dataItem } from '@internal/utils';
 import { addressListItem } from '@internal/utils/src/utils/detail-item';
 
 export const explainTransaction = async ({
@@ -27,7 +28,10 @@ export const explainTransaction = async ({
   provider: ReturnType<typeof getProvider>;
 }): Promise<TransactionSimulationResult & { details: DetailSection[] }> => {
   const { params } = simulationParams;
-  const scanResponse = await scanSolanaTransaction(simulationParams);
+  const [scanResponse, fee] = await Promise.all([
+    scanSolanaTransaction(simulationParams),
+    getTransactionFee(params.transactionBase64, provider),
+  ]);
   const { simulation: rawSimulation, validation } = scanResponse?.result ?? {};
   // A failed Blockaid simulation still comes back as a (truthy) object - e.g.
   // `{ status: 'Error', error, error_details }` - but without an `account_summary`.
@@ -38,7 +42,10 @@ export const explainTransaction = async ({
     title: 'Transaction Details',
     items: [dataItem('Raw Data', simulationParams.params.transactionBase64)],
   };
-  const details: DetailSection[] = [genericDetails];
+  const networkFee: DetailSection = {
+    items: [currencyItem('Network Fee', fee, network.networkToken.decimals, network.networkToken.symbol, true)],
+  };
+  const details: DetailSection[] = [genericDetails, networkFee];
 
   let isSimulationSuccessful = false;
   let balanceChange: BalanceChange | undefined;
