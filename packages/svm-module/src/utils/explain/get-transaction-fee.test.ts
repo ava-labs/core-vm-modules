@@ -41,7 +41,12 @@ describe('getTransactionFee', () => {
     const fee = await getTransactionFee(getBase64EncodedWireTransaction(compiledTransaction), provider);
 
     expect(fee).toBe(21_000_005_000n);
-    expect(provider.getFeeForMessage).toHaveBeenCalledWith(getBase64Decoder().decode(compiledTransaction.messageBytes));
+    expect(provider.getFeeForMessage).toHaveBeenCalledWith(
+      getBase64Decoder().decode(compiledTransaction.messageBytes),
+      {
+        commitment: 'processed',
+      },
+    );
   });
 
   it('throws when the cluster cannot calculate the fee', async () => {

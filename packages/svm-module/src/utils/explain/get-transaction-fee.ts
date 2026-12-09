@@ -17,7 +17,7 @@ export const getTransactionFee = async (
 ): Promise<bigint> => {
   const { messageBytes } = getTransactionDecoder().decode(getBase64Encoder().encode(transactionBase64));
   const message = getBase64Decoder().decode(messageBytes) as TransactionMessageBytesBase64;
-  const { value } = await provider.getFeeForMessage(message).send();
+  const { value } = await provider.getFeeForMessage(message, { commitment: 'processed' }).send();
 
   if (value === null) {
     throw new Error('Could not calculate the network fee of this transaction');
