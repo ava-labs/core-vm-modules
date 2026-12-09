@@ -17,6 +17,7 @@ import { calculateTransactionFee } from './calculate-transaction-fee';
 const SYSTEM_PROGRAM = address('11111111111111111111111111111111');
 const COMPUTE_BUDGET_PROGRAM = address('ComputeBudget111111111111111111111111111111');
 const ED25519_PROGRAM = address('Ed25519SigVerify111111111111111111111111111');
+const TOKEN_PROGRAM = address('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 const FEE_PAYER = address('3qbR1eZRqXUWroWKKYhbDmR3FfqTHfqSU8zZSxtANzYh');
 const RECIPIENT = address('6k78AbasGMFFrhG95Pj6jQbqkVt7FQMhVgemxJovWKR6');
 const SECOND_SIGNER = address('9WzDXwBbmkg8ZTbNMqUxvQRAyrZzDsGYdLVL9zYtAWWM');
@@ -79,10 +80,25 @@ describe('calculateTransactionFee', () => {
     expect(calculateTransactionFee(transaction)).toBe(9_800_000_000n + 5_000n);
   });
 
-  it('uses the default compute unit limit when only a price is set', () => {
+  it('reserves 3,000 compute units per builtin instruction when only a price is set', () => {
     const transaction = buildTransaction([setComputeUnitPrice(1_000_000n), transferSol(1n), transferSol(2n)]);
 
-    expect(calculateTransactionFee(transaction)).toBe(400_000n + 5_000n);
+    expect(calculateTransactionFee(transaction)).toBe(9_000n + 5_000n);
+  });
+
+  it('includes the priority fee of a transaction with only a compute unit price', () => {
+    const transaction = buildTransaction([setComputeUnitPrice(7_000_000_000_000n)]);
+
+    expect(calculateTransactionFee(transaction)).toBe(21_000_000_000n + 5_000n);
+  });
+
+  it('reserves 200,000 compute units per instruction of a non-builtin program', () => {
+    const transaction = buildTransaction([
+      setComputeUnitPrice(1_000_000n),
+      { programAddress: TOKEN_PROGRAM, data: new Uint8Array([3]) },
+    ]);
+
+    expect(calculateTransactionFee(transaction)).toBe(203_000n + 5_000n);
   });
 
   it('caps the compute unit limit at the protocol maximum', () => {
