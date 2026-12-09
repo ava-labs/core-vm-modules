@@ -1,7 +1,7 @@
 import { AlertType, type Network } from '@avalabs/vm-module-types';
 
 import type { getProvider } from '../get-provider';
-import { transactionAlerts } from '../transaction-alerts';
+import { networkFeeUnavailableAlert, transactionAlerts } from '../transaction-alerts';
 
 import { parseTransaction } from './parse-transaction';
 import { explainTransaction } from './explain-transaction';
@@ -274,6 +274,48 @@ describe('explainTransaction', () => {
 
     expect(getTransactionFee).toHaveBeenCalledWith('mockTransactionBase64', mockProvider);
     expect(result.details).toContainEqual(networkFeeSection);
+  });
+
+  it('should warn instead of throwing when the network fee cannot be calculated', async () => {
+    jest.mocked(getTransactionFee).mockRejectedValueOnce(new Error('RPC error'));
+    jest.mocked(scanSolanaTransaction).mockResolvedValueOnce({
+      result: {
+        simulation: {
+          account_summary: { account_assets_diff: [] },
+        },
+        validation: { result_type: 'Benign' },
+      },
+    } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    const result = await explainTransaction({
+      simulationParams: mockSimulationParams,
+      network: mockNetwork,
+      provider: mockProvider,
+    });
+
+    expect(result.details).toContainEqual({
+      items: [{ label: 'Network Fee', type: 'text', value: 'Unable to calculate', alignment: 'horizontal' }],
+    });
+    expect(result.alert).toEqual(networkFeeUnavailableAlert);
+  });
+
+  it('should keep the security alert when the network fee cannot be calculated', async () => {
+    jest.mocked(getTransactionFee).mockRejectedValueOnce(new Error('RPC error'));
+    jest.mocked(scanSolanaTransaction).mockResolvedValueOnce({
+      result: { validation: { result_type: 'Malicious' } },
+    } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    jest.mocked(parseTransaction).mockResolvedValueOnce({
+      balanceChange: { ins: [], outs: [] },
+      details: [],
+    });
+
+    const result = await explainTransaction({
+      simulationParams: mockSimulationParams,
+      network: mockNetwork,
+      provider: mockProvider,
+    });
+
+    expect(result.alert).toEqual(transactionAlerts[AlertType.DANGER]);
   });
 
   it('should return parsed transaction details', async () => {

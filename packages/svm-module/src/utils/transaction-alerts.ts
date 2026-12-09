@@ -35,6 +35,14 @@ export const getAlertForError = (error: MessageScanResponse['error_details']): A
   };
 };
 
+export const networkFeeUnavailableAlert: Alert = {
+  type: AlertType.WARNING,
+  details: {
+    title: 'Unable to calculate the network fee',
+    description: 'The network fee of this transaction could not be calculated. Please proceed with caution.',
+  },
+};
+
 export const transactionAlerts = {
   [AlertType.WARNING]: {
     type: AlertType.WARNING,
