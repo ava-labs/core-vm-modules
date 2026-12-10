@@ -1,5 +1,12 @@
 # @avalabs/svm-module
 
+## 5.1.2
+
+### Patch Changes
+
+- b6c4bdc: fix: Solana transaction approvals show the network fee calculated by the cluster, including the priority fee set by ComputeBudget instructions, so a dApp can no longer hide an arbitrary fee behind a small transfer.
+  - @avalabs/vm-module-types@5.1.2
+
 ## 5.1.1
 
 ### Patch Changes

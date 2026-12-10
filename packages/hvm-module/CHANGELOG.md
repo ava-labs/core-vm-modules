@@ -1,5 +1,11 @@
 # @avalabs/hvm-module
 
+## 5.1.2
+
+### Patch Changes
+
+- @avalabs/vm-module-types@5.1.2
+
 ## 5.1.1
 
 ### Patch Changes
