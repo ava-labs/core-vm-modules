@@ -1,15 +1,17 @@
 import { AlertType, type Network } from '@avalabs/vm-module-types';
 
 import type { getProvider } from '../get-provider';
-import { transactionAlerts } from '../transaction-alerts';
+import { networkFeeUnavailableAlert, transactionAlerts } from '../transaction-alerts';
 
 import { parseTransaction } from './parse-transaction';
 import { explainTransaction } from './explain-transaction';
 import type { ExplainTxParams } from './types';
 import { scanSolanaTransaction } from './blockaid/scan-solana-transaction';
+import { getTransactionFee } from './get-transaction-fee';
 
 jest.mock('./blockaid/scan-solana-transaction');
 jest.mock('./parse-transaction');
+jest.mock('./get-transaction-fee');
 
 const mockBlockaid = {
   solana: {
@@ -38,8 +40,22 @@ describe('explainTransaction', () => {
     blockaid: mockBlockaid as any, // eslint-disable-line @typescript-eslint/no-explicit-any
   };
 
+  const networkFeeSection = {
+    items: [
+      {
+        label: 'Network Fee',
+        type: 'currency',
+        value: 9_800_005_000n,
+        maxDecimals: 9,
+        symbol: 'SOL',
+        isNativeToken: true,
+      },
+    ],
+  };
+
   beforeEach(() => {
     jest.clearAllMocks();
+    jest.mocked(getTransactionFee).mockResolvedValue(9_800_005_000n);
   });
 
   it('should return simulation result with balance changes and details when simulation is successful', async () => {
@@ -86,6 +102,7 @@ describe('explainTransaction', () => {
           ],
           title: 'Transaction Details',
         },
+        networkFeeSection,
       ],
       alert: undefined,
       balanceChange: {
@@ -242,6 +259,65 @@ describe('explainTransaction', () => {
     });
   });
 
+  it('should show the network fee calculated by the cluster', async () => {
+    jest.mocked(scanSolanaTransaction).mockResolvedValueOnce(null);
+    jest.mocked(parseTransaction).mockResolvedValueOnce({
+      balanceChange: { ins: [], outs: [] },
+      details: [],
+    });
+
+    const result = await explainTransaction({
+      simulationParams: mockSimulationParams,
+      network: mockNetwork,
+      provider: mockProvider,
+    });
+
+    expect(getTransactionFee).toHaveBeenCalledWith('mockTransactionBase64', mockProvider);
+    expect(result.details).toContainEqual(networkFeeSection);
+  });
+
+  it('should warn instead of throwing when the network fee cannot be calculated', async () => {
+    jest.mocked(getTransactionFee).mockRejectedValueOnce(new Error('RPC error'));
+    jest.mocked(scanSolanaTransaction).mockResolvedValueOnce({
+      result: {
+        simulation: {
+          account_summary: { account_assets_diff: [] },
+        },
+        validation: { result_type: 'Benign' },
+      },
+    } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+
+    const result = await explainTransaction({
+      simulationParams: mockSimulationParams,
+      network: mockNetwork,
+      provider: mockProvider,
+    });
+
+    expect(result.details).toContainEqual({
+      items: [{ label: 'Network Fee', type: 'text', value: 'Unable to calculate', alignment: 'horizontal' }],
+    });
+    expect(result.alert).toEqual(networkFeeUnavailableAlert);
+  });
+
+  it('should keep the security alert when the network fee cannot be calculated', async () => {
+    jest.mocked(getTransactionFee).mockRejectedValueOnce(new Error('RPC error'));
+    jest.mocked(scanSolanaTransaction).mockResolvedValueOnce({
+      result: { validation: { result_type: 'Malicious' } },
+    } as any); // eslint-disable-line @typescript-eslint/no-explicit-any
+    jest.mocked(parseTransaction).mockResolvedValueOnce({
+      balanceChange: { ins: [], outs: [] },
+      details: [],
+    });
+
+    const result = await explainTransaction({
+      simulationParams: mockSimulationParams,
+      network: mockNetwork,
+      provider: mockProvider,
+    });
+
+    expect(result.alert).toEqual(transactionAlerts[AlertType.DANGER]);
+  });
+
   it('should return parsed transaction details', async () => {
     const mockParseTransaction = {
       balanceChange: {
@@ -267,6 +343,7 @@ describe('explainTransaction', () => {
           title: 'Transaction Details',
           items: [{ label: 'Raw Data', type: 'data', value: mockSimulationParams.params.transactionBase64 }],
         },
+        networkFeeSection,
         { title: 'Mock section', items: [] },
       ],
       alert: transactionAlerts[AlertType.WARNING],

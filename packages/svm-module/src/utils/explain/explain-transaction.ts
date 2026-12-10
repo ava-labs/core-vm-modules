@@ -8,13 +8,14 @@ import {
 } from '@avalabs/vm-module-types';
 
 import type { getProvider } from '../get-provider';
-import { getAlertForError, transactionAlerts } from '../transaction-alerts';
+import { getAlertForError, networkFeeUnavailableAlert, transactionAlerts } from '../transaction-alerts';
 
 import type { ExplainTxParams } from './types';
 import { parseTransaction } from './parse-transaction';
+import { getTransactionFee } from './get-transaction-fee';
 import { processBalanceChange } from './blockaid/process-balance-change';
 import { scanSolanaTransaction } from './blockaid/scan-solana-transaction';
-import { addressItem, dataItem } from '@internal/utils';
+import { addressItem, currencyItem, dataItem, textItem } from '@internal/utils';
 import { addressListItem } from '@internal/utils/src/utils/detail-item';
 
 export const explainTransaction = async ({
@@ -27,7 +28,11 @@ export const explainTransaction = async ({
   provider: ReturnType<typeof getProvider>;
 }): Promise<TransactionSimulationResult & { details: DetailSection[] }> => {
   const { params } = simulationParams;
-  const scanResponse = await scanSolanaTransaction(simulationParams);
+  const [scanResult, feeResult] = await Promise.allSettled([
+    scanSolanaTransaction(simulationParams),
+    getTransactionFee(params.transactionBase64, provider),
+  ]);
+  const scanResponse = scanResult.status === 'fulfilled' ? scanResult.value : null;
   const { simulation: rawSimulation, validation } = scanResponse?.result ?? {};
   // A failed Blockaid simulation still comes back as a (truthy) object - e.g.
   // `{ status: 'Error', error, error_details }` - but without an `account_summary`.
@@ -38,7 +43,14 @@ export const explainTransaction = async ({
     title: 'Transaction Details',
     items: [dataItem('Raw Data', simulationParams.params.transactionBase64)],
   };
-  const details: DetailSection[] = [genericDetails];
+  const networkFee: DetailSection = {
+    items: [
+      feeResult.status === 'fulfilled'
+        ? currencyItem('Network Fee', feeResult.value, network.networkToken.decimals, network.networkToken.symbol, true)
+        : textItem('Network Fee', 'Unable to calculate'),
+    ],
+  };
+  const details: DetailSection[] = [genericDetails, networkFee];
 
   let isSimulationSuccessful = false;
   let balanceChange: BalanceChange | undefined;
@@ -50,6 +62,8 @@ export const explainTransaction = async ({
     alert = transactionAlerts[AlertType.DANGER];
   } else if (scanResponse?.error_details) {
     alert = getAlertForError(scanResponse.error_details);
+  } else if (feeResult.status === 'rejected') {
+    alert = networkFeeUnavailableAlert;
   }
 
   if (simulation) {
